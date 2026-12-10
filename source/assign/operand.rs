@@ -1,4 +1,4 @@
-use iced_x86::{Instruction, OpKind, Register as Iced};
+use iced_x86::{Instruction, OpKind, Register as Iced, RoundingControl};
 
 use crate::arch::cpu::{HIGH_BYTE, ZERO_BASE, ZERO_REGISTER};
 use crate::arch::register::SEGMENT_FS;
@@ -66,6 +66,73 @@ pub(super) fn slot(register: Iced) -> Option<u8> {
     }
 }
 
+pub(super) fn xmm_slot(register: Iced) -> Option<u8> {
+    register
+        .is_xmm()
+        .then(|| (register as u32 - Iced::XMM0 as u32) as u8)
+        .filter(|index| *index < 16)
+}
+
+pub(super) fn ymm_slot(register: Iced) -> Option<u8> {
+    register
+        .is_ymm()
+        .then(|| (register as u32 - Iced::YMM0 as u32) as u8)
+        .filter(|index| *index < 16)
+}
+
+pub(super) fn vector_slot(register: Iced) -> Option<(u8, bool)> {
+    xmm_slot(register)
+        .map(|slot| (slot, false))
+        .or_else(|| ymm_slot(register).map(|slot| (slot, true)))
+}
+
+pub(super) fn mm_slot(register: Iced) -> Option<u8> {
+    register
+        .is_mm()
+        .then(|| (register as u32 - Iced::MM0 as u32) as u8)
+}
+
+pub(super) fn st_slot(register: Iced) -> Option<u8> {
+    register
+        .is_st()
+        .then(|| (register as u32 - Iced::ST0 as u32) as u8)
+}
+
+pub(super) fn k_slot(register: Iced) -> Option<u8> {
+    register
+        .is_k()
+        .then(|| (register as u32 - Iced::K0 as u32) as u8)
+        .filter(|index| *index < 8)
+}
+
+pub(super) fn evex_vector_slot(register: Iced) -> Option<(u8, u8)> {
+    if register.is_xmm() {
+        Some(((register as u32 - Iced::XMM0 as u32) as u8, 0))
+    } else if register.is_ymm() {
+        Some(((register as u32 - Iced::YMM0 as u32) as u8, 1))
+    } else if register.is_zmm() {
+        Some(((register as u32 - Iced::ZMM0 as u32) as u8, 2))
+    } else {
+        None
+    }
+    .filter(|(index, _)| *index < 32)
+}
+
+pub(super) fn pack_evex(instruction: &Instruction) -> u8 {
+    let mask = k_slot(instruction.op_mask()).unwrap_or(0);
+    let zeroing = u8::from(instruction.zeroing_masking()) << 3;
+    let broadcast = u8::from(instruction.is_broadcast()) << 4;
+    let rounding = match instruction.rounding_control() {
+        RoundingControl::RoundToNearest => 1,
+        RoundingControl::RoundDown => 2,
+        RoundingControl::RoundUp => 3,
+        RoundingControl::RoundTowardZero => 4,
+        RoundingControl::None if instruction.suppress_all_exceptions() => 5,
+        RoundingControl::None => 0,
+    } << 5;
+    mask | zeroing | broadcast | rounding
+}
+
 pub(super) fn segment_index(register: Iced) -> Option<u8> {
     register
         .is_segment_register()
@@ -121,6 +188,13 @@ pub(super) fn memory(instruction: &Instruction, bits: u32) -> Option<Mem> {
             slot(register)
         }
     };
+    let index_slot = if index == Iced::None {
+        ZERO_REGISTER
+    } else if instruction.is_vsib() {
+        evex_vector_slot(index).map(|(slot, _)| slot)?
+    } else {
+        slot(index)?
+    };
     let segment = segment_index(instruction.memory_segment())?;
     Some(Mem {
         displacement: instruction.memory_displacement64(),
@@ -130,7 +204,7 @@ pub(super) fn memory(instruction: &Instruction, bits: u32) -> Option<Mem> {
         } else {
             register(base)?
         },
-        index: register(index)?,
+        index: index_slot,
         scale: instruction.memory_index_scale().trailing_zeros() as u8,
         segment: effective_segment(segment, bits),
     })

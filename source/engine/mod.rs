@@ -102,7 +102,12 @@ impl<D> Engine<D> {
     }
 
     pub fn cpuid(&self, leaf: u32, subleaf: u32) -> [u32; 4] {
-        cpuid::query(leaf, subleaf, self.cpu.control[4] & OSXSAVE != 0)
+        cpuid::query(
+            leaf,
+            subleaf,
+            self.cpu.control[4] & OSXSAVE != 0,
+            self.cpu.xcr0,
+        )
     }
 
     pub fn emu_stop(&mut self) {

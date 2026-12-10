@@ -39,9 +39,13 @@ pub(crate) struct Op<D> {
     pub memory: Mem,
     pub first: u8,
     pub second: u8,
+    pub third: u8,
     pub extra: u8,
+    pub evex: u8,
     pub code: Code,
 }
+
+const _: () = assert!(std::mem::size_of::<Op<()>>() == 64);
 
 #[derive(Clone, Copy)]
 pub(crate) enum Translation {

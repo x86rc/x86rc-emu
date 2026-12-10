@@ -13,6 +13,7 @@ Unicorn is built on top of a full system emulator (QEMU), we found it too slow f
 
 - Code is decoded once into blocks which are cached and chained together. Unexplored code runs 6x faster than Unicorn on average.
 - A hook only costs on the pages it covers. In Unicorn a single memory hook slows all memory access by 30%.
+- Covers x86/x86-64 through AVX-512, including x87, MMX, SSE, AVX2, FMA, AES, GFNI, BMI1/2, and ADX.
 - Replaces Unicorn with minimal changes.
 
 ## Usage
@@ -45,7 +46,7 @@ When using the static lib also link `ntdll.lib`.
 
 ## Limitations
 
-- Only integer instructions are supported so far. x87, SSE and AVX hit the unsupported instruction hook.
+- Unimplemented extensions such as AVX-512 FP16 and SHA hit the unsupported instruction hook.
 - This is not a system emulator, there is no virtual memory translation. Interrupts and exceptions are forwarded to a hook.
 - This is deobfuscation focused and does not cover all of Unicorn's features.
 

@@ -88,7 +88,7 @@ fn finish(engine: &mut Emulator, result: Result<()>) -> u32 {
 fn register(number: u32) -> Result<Register> {
     let index = u8::try_from(number)
         .ok()
-        .filter(|index| *index <= Register::Xmm15 as u8)
+        .filter(|index| *index <= Register::K7 as u8)
         .ok_or(Error::InvalidArgument)?;
     Ok(unsafe { mem::transmute::<u8, Register>(index) })
 }

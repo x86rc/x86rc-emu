@@ -27,12 +27,12 @@ pub(super) fn next_flag_state(instruction: &Instruction, state: FlagState) -> Fl
         | Mnemonic::Cmpxchg
         | Mnemonic::Cmpsb
         | Mnemonic::Cmpsw
-        | Mnemonic::Cmpsd
         | Mnemonic::Cmpsq
         | Mnemonic::Scasb
         | Mnemonic::Scasw
         | Mnemonic::Scasd
         | Mnemonic::Scasq => FlagState::Subtraction,
+        Mnemonic::Cmpsd if instruction.op0_kind() != OpKind::Register => FlagState::Subtraction,
         Mnemonic::Add
         | Mnemonic::Adc
         | Mnemonic::Sbb
@@ -65,7 +65,54 @@ pub(super) fn next_flag_state(instruction: &Instruction, state: FlagState) -> Fl
         | Mnemonic::Stc
         | Mnemonic::Cmc
         | Mnemonic::Lahf
-        | Mnemonic::Sahf => FlagState::Unknown,
+        | Mnemonic::Sahf
+        | Mnemonic::Fcomi
+        | Mnemonic::Fcomip
+        | Mnemonic::Fucomi
+        | Mnemonic::Fucomip
+        | Mnemonic::Comiss
+        | Mnemonic::Comisd
+        | Mnemonic::Ucomiss
+        | Mnemonic::Ucomisd
+        | Mnemonic::Vcomiss
+        | Mnemonic::Vcomisd
+        | Mnemonic::Vucomiss
+        | Mnemonic::Vucomisd
+        | Mnemonic::Ptest
+        | Mnemonic::Vptest
+        | Mnemonic::Vtestps
+        | Mnemonic::Vtestpd
+        | Mnemonic::Pcmpestri
+        | Mnemonic::Pcmpestrm
+        | Mnemonic::Pcmpistri
+        | Mnemonic::Pcmpistrm
+        | Mnemonic::Vpcmpestri
+        | Mnemonic::Vpcmpestrm
+        | Mnemonic::Vpcmpistri
+        | Mnemonic::Vpcmpistrm
+        | Mnemonic::Kortestb
+        | Mnemonic::Kortestw
+        | Mnemonic::Kortestd
+        | Mnemonic::Kortestq
+        | Mnemonic::Ktestb
+        | Mnemonic::Ktestw
+        | Mnemonic::Ktestd
+        | Mnemonic::Ktestq
+        | Mnemonic::Popcnt
+        | Mnemonic::Tzcnt
+        | Mnemonic::Lzcnt
+        | Mnemonic::Andn
+        | Mnemonic::Bextr
+        | Mnemonic::Blsi
+        | Mnemonic::Blsmsk
+        | Mnemonic::Blsr
+        | Mnemonic::Bzhi
+        | Mnemonic::Adcx
+        | Mnemonic::Adox
+        | Mnemonic::Cmpxchg8b
+        | Mnemonic::Cmpxchg16b
+        | Mnemonic::Rdrand
+        | Mnemonic::Rdseed => FlagState::Unknown,
         Mnemonic::Bt | Mnemonic::Bts | Mnemonic::Btr | Mnemonic::Btc
             if state != FlagState::Unknown =>
         {

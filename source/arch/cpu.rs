@@ -1,5 +1,7 @@
 use crate::arch::flags::{LazyFlags, ALWAYS_SET, ARITHMETIC, DIRECTION};
+use crate::arch::float::MXCSR_DEFAULT;
 use crate::arch::register::{SEGMENT_CS, SEGMENT_FS, SEGMENT_GS};
+use crate::arch::x87::X87;
 
 pub(crate) const ZERO_REGISTER: u8 = 16;
 pub(crate) const HIGH_BYTE: u8 = 20;
@@ -51,8 +53,12 @@ pub(crate) struct Cpu {
     pub control: [u64; 5],
     pub debug: [u64; 8],
     pub mxcsr: u32,
-    pub xmm: [u128; 16],
+    pub zmm: [[u128; 4]; 32],
+    pub k: [u64; 8],
+    pub x87: X87,
+    pub xcr0: u64,
     pub timestamp: u64,
+    pub rng: u64,
 }
 
 impl Cpu {
@@ -72,11 +78,15 @@ impl Cpu {
             segments: [Segment::default(); 6],
             descriptor_base: 0,
             descriptor_limit: 0,
-            control: [0x11, 0, 0, 0, 0x50200],
+            control: [0x11, 0, 0, 0, 0x50600],
             debug: [0, 0, 0, 0, 0, 0, 0xFFFF_0FF0, 0x400],
-            mxcsr: 0,
-            xmm: [0; 16],
+            mxcsr: MXCSR_DEFAULT,
+            zmm: [[0; 4]; 32],
+            k: [0; 8],
+            x87: X87::new(),
+            xcr0: 0xE7,
             timestamp: 0,
+            rng: 0x2545_F491_4F6C_DD1D,
         };
         cpu.segments[SEGMENT_CS].flags = match mode {
             Mode::Bits64 => DESCRIPTOR_LONG,
