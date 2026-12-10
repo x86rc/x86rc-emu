@@ -1,5 +1,5 @@
 #![cfg_attr(
-    not(all(windows, target_arch = "x86_64")),
+    not(all(any(windows, target_os = "linux"), target_arch = "x86_64")),
     allow(dead_code, reason = "used in translator only")
 )]
 
@@ -9,7 +9,7 @@ mod engine;
 mod error;
 mod interpret;
 mod memory;
-#[cfg(all(windows, target_arch = "x86_64"))]
+#[cfg(all(any(windows, target_os = "linux"), target_arch = "x86_64"))]
 mod translate;
 
 pub use arch::cpu::Mode;

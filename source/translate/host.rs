@@ -1,17 +1,84 @@
-use std::ffi::c_void;
 use std::ptr::NonNull;
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 
 use crate::engine::Engine;
 
-const COMMIT_AND_RESERVE: u32 = 0x3000;
-const RELEASE: u32 = 0x8000;
-const EXECUTE_READ_WRITE: u32 = 0x40;
+#[cfg(windows)]
+mod pages {
+    use std::ffi::c_void;
 
-#[link(name = "kernel32")]
-extern "system" {
-    fn VirtualAlloc(address: *mut c_void, size: usize, kind: u32, protection: u32) -> *mut c_void;
-    fn VirtualFree(address: *mut c_void, size: usize, kind: u32) -> i32;
+    const COMMIT_AND_RESERVE: u32 = 0x3000;
+    const RELEASE: u32 = 0x8000;
+    const EXECUTE_READ_WRITE: u32 = 0x40;
+
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn VirtualAlloc(
+            address: *mut c_void,
+            size: usize,
+            kind: u32,
+            protection: u32,
+        ) -> *mut c_void;
+        fn VirtualFree(address: *mut c_void, size: usize, kind: u32) -> i32;
+    }
+
+    pub fn allocate(size: usize) -> *mut u8 {
+        unsafe {
+            VirtualAlloc(
+                std::ptr::null_mut(),
+                size,
+                COMMIT_AND_RESERVE,
+                EXECUTE_READ_WRITE,
+            )
+        }
+        .cast()
+    }
+
+    pub fn release(base: *mut u8, _: usize) {
+        unsafe { VirtualFree(base.cast(), 0, RELEASE) };
+    }
+}
+
+#[cfg(target_os = "linux")]
+mod pages {
+    use std::ffi::c_void;
+
+    const READ_WRITE_EXECUTE: i32 = 0x7;
+    const PRIVATE_ANONYMOUS: i32 = 0x22;
+    const FAILED: *mut c_void = usize::MAX as *mut c_void;
+
+    extern "C" {
+        fn mmap(
+            address: *mut c_void,
+            size: usize,
+            protection: i32,
+            flags: i32,
+            descriptor: i32,
+            offset: isize,
+        ) -> *mut c_void;
+        fn munmap(address: *mut c_void, size: usize) -> i32;
+    }
+
+    pub fn allocate(size: usize) -> *mut u8 {
+        let base = unsafe {
+            mmap(
+                std::ptr::null_mut(),
+                size,
+                READ_WRITE_EXECUTE,
+                PRIVATE_ANONYMOUS,
+                -1,
+                0,
+            )
+        };
+        if base == FAILED {
+            return std::ptr::null_mut();
+        }
+        base.cast()
+    }
+
+    pub fn release(base: *mut u8, size: usize) {
+        unsafe { munmap(base.cast(), size) };
+    }
 }
 
 pub(crate) struct Arena {
@@ -21,16 +88,8 @@ pub(crate) struct Arena {
 
 impl Arena {
     pub fn new(size: usize) -> Option<Arena> {
-        let base = unsafe {
-            VirtualAlloc(
-                std::ptr::null_mut(),
-                size,
-                COMMIT_AND_RESERVE,
-                EXECUTE_READ_WRITE,
-            )
-        };
         Some(Arena {
-            base: NonNull::new(base.cast())?,
+            base: NonNull::new(pages::allocate(size))?,
             size,
         })
     }
@@ -68,7 +127,7 @@ impl Arena {
 
 impl Drop for Arena {
     fn drop(&mut self) {
-        unsafe { VirtualFree(self.base.as_ptr().cast(), 0, RELEASE) };
+        pages::release(self.base.as_ptr(), self.size);
     }
 }
 
