@@ -72,6 +72,9 @@ pub(super) fn assign<D>(
         | Mnemonic::Scasd
         | Mnemonic::Scasq => {
             let address = string_address(instruction);
+            if address == 0 {
+                return None;
+            }
             let compares = matches!(
                 mnemonic,
                 Mnemonic::Cmpsb

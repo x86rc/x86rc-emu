@@ -118,6 +118,25 @@ impl<D> Engine<D> {
         Ok(())
     }
 
+    pub(crate) fn check_access(
+        &mut self,
+        address: u64,
+        size: usize,
+        write: bool,
+    ) -> Result<(), Trap> {
+        let permission = if write {
+            Permission::WRITE
+        } else {
+            Permission::READ
+        };
+        if let Err(fault) = self.memory.check(address, size, permission) {
+            if let Err(cause) = self.access_fault(fault, write, size, 0) {
+                return Err(self.raise(cause));
+            }
+        }
+        Ok(())
+    }
+
     #[cold]
     #[inline(never)]
     pub(crate) fn guest_read(&mut self, address: u64, buffer: &mut [u8]) -> Result<(), Trap> {
